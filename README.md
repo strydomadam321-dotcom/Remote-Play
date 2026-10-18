@@ -3,6 +3,10 @@
 A small Parsec-style setup: play your Windows PC from a browser, at up to 60 fps,
 with full keyboard and mouse (WASD, Space, Esc, F-keys, hotbar scrolling, and so on).
 
+The public site at your domain is a decoy landing page. Remote Play (plus two other
+small pages) sits behind a [hidden menu](#hidden-menu) that only opens if you type a
+phrase into the page's search bar.
+
 ```
  Laptop browser  ◄──── video (WebRTC, H.264) ────  Host app on your PC
  (your website)  ───── keys + mouse (data channel) ►  (Electron, Windows)
@@ -10,8 +14,9 @@ with full keyboard and mouse (WASD, Space, Esc, F-keys, hotbar scrolling, and so
         └──────────── signaling only ──── Render server ─┘
 ```
 
-- **`server/`** runs on Render. It serves the viewer page and introduces the two
-  sides to each other. Video does not pass through it.
+- **`server/`** runs on Render. It serves the landing page, the hidden menu, and the
+  viewer page, and introduces the laptop and the PC to each other. Video does not
+  pass through it.
 - **`host/`** runs on the gaming PC. It captures the screen with the GPU's hardware
   encoder and types the keys and mouse input it receives from the viewer.
 
@@ -28,17 +33,8 @@ A website can't control a PC by itself, so the host app always has to be running
    start `npm start`, and add an `ACCESS_KEY` env var with 16+ random characters.)
 3. Open the service's **Environment** tab and copy `ACCESS_KEY`. Anyone who has this
    key can control your PC, so treat it like a password.
-
-### Optional: show the page on your own Netlify site
-
-Netlify can host the page but not the server, so the server still runs on Render.
-
-1. Open `server/public/config.js` and put your Render address in it:
-   `window.REMOTE_PLAY_SERVER = 'https://YOUR-APP.onrender.com';`
-2. In Netlify, go to your site's **Deploys** tab and drag in the **`server/public` folder**,
-   not the whole project folder. Netlify serves the dropped folder as the site's root.
-
-The host app's `config.json` still points at Render (`wss://YOUR-APP.onrender.com/ws`).
+4. (Optional) Point your Porkbun domain at the Render service under **Settings →
+   Custom Domains**, then add the matching DNS record Render shows you.
 
 ## 2. Set up a TURN relay (needed for library wifi)
 
@@ -83,7 +79,9 @@ remote access.
 
 ## 4. Play from the laptop
 
-Open `https://YOUR-APP.onrender.com` in **Chrome or Edge**, enter the key, then click the video.
+Open your site in **Chrome or Edge**, type the [menu phrase](#hidden-menu) into the
+search bar, and pick **Remote Play** from the menu. Enter the access key, then click
+the video.
 
 | Action | What it does |
 | --- | --- |
@@ -103,6 +101,39 @@ Firefox and Safari work too, but they can't capture Esc in fullscreen. There, Es
 releases the mouse and is also sent to the game.
 
 ---
+
+## Hidden menu
+
+The site everyone else sees is `server/public/index.html` — a fake "AI dropshipping
+course" landing page. It doesn't link to Remote Play, Berries Run, or White Room
+anywhere; nothing ties the domain to them unless you know the trick:
+
+1. Type **`opsec_menu!`** into the page's search bar and press Enter.
+2. The server checks the phrase (not the page's own JavaScript, so it isn't just
+   sitting in view-source) and, if it matches, sends you to `/menu`.
+3. The menu has three buttons. Clicking one opens a random, one-time link like
+   `/x/a1b2c3…` that expires in 60 seconds and 404s if reused or shared.
+4. From there you're "in" for 2 hours — `/menu` and the apps you opened stay
+   reachable without retyping the phrase, even after a refresh.
+
+Change the phrase by setting `MENU_CODE` in Render's Environment tab (16+ characters
+recommended, same rules as `ACCESS_KEY`). Without it, the phrase is `opsec_menu!`.
+
+**What this does and doesn't protect against:** it keeps the pages out of search
+engines, off browser history on a shared computer, and unusable if a `/x/…` link is
+ever shared or bookmarked. It is **not** real security — anyone who opens the
+browser's dev tools while using the menu can see exactly where it goes
+(`/app/remote-play/`, etc.), and once "in," that path stays reachable from the same
+browser for 2 hours. Remote Play's own `ACCESS_KEY` is the thing actually guarding
+control of your PC; the menu just keeps casual visitors from noticing these pages
+exist at all.
+
+The three apps:
+- **Remote Play** — the streaming setup described above.
+- **Berries Run** — a small neon platformer.
+- **White Room** — a placeholder: an empty white 3D room you can walk around in
+  (WASD + mouse look, click to capture the pointer). Swap in your own scene later by
+  editing `server/gated/white-room/index.html`.
 
 ## Minecraft tips
 
@@ -128,13 +159,16 @@ node --env-file=.env.local server.js
 ```
 
 Then set `"serverUrl": "ws://localhost:3000/ws"` and the key from `server/.env.local`
-in `host/config.json`, and open http://localhost:3000.
+in `host/config.json`, and open http://localhost:3000 — type `opsec_menu!` into the
+search bar to reach the menu.
 
 ## Security notes
 
-- Every connection must present `ACCESS_KEY`. Ten wrong guesses lock out that IP for
-  15 minutes.
+- Every Remote Play connection must present `ACCESS_KEY`. Ten wrong guesses lock out
+  that IP for 15 minutes.
 - The host only accepts a fixed set of key and mouse messages. There is no file
   access or shell, and when the viewer disconnects, all held keys are released.
 - **Sign out** in the viewer forgets the saved key on that device.
 - `host/config.json` and `.env*` files are gitignored. Don't commit your key.
+- The [hidden menu](#hidden-menu) is obscurity, not a lock — see that section for
+  exactly what it does and doesn't stop.

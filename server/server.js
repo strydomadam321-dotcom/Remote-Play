@@ -12,6 +12,10 @@ const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
 const ACCESS_KEY = process.env.ACCESS_KEY || '';
+// The phrase typed into the landing page's search bar that unlocks the hidden
+// menu. Checked here, not in the page's own JS, so it isn't just sitting in
+// view-source. Override with MENU_CODE if you want a different phrase.
+const MENU_CODE = process.env.MENU_CODE || 'opsec_menu!';
 
 if (ACCESS_KEY.length < 16) {
   console.error('Set the ACCESS_KEY environment variable to a random string of at least 16 characters.');
@@ -23,6 +27,11 @@ if (ACCESS_KEY.length < 16) {
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1); // Render terminates TLS in front of us; trust its X-Forwarded-* headers.
+// Without this, Express treats "/app/:app" as a match for "/app/x/" too (trailing
+// slash ignored), which turns the "add a trailing slash" redirect below into a
+// redirect loop on the URL it just redirected to.
+app.set('strict routing', true);
 app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -30,7 +39,142 @@ app.use((req, res, next) => {
   next();
 });
 app.get('/healthz', (req, res) => res.send('ok'));
+app.use(express.json({ limit: '1kb' }));
+
+// ---------------------------------------------------------------------------
+// Hidden menu: a small gate in front of a few personal pages (Remote Play,
+// Berries Run, White Room). None of this is meant to stop a determined
+// attacker — it just keeps the links out of search engines, out of anyone's
+// browser history on a shared computer, and off a bookmark someone could
+// pass around. See README for what it does and doesn't protect against.
+
+const GATED_DIR = path.join(__dirname, 'gated');
+const APPS = {
+  'remote-play': path.join(GATED_DIR, 'remote-play'),
+  'berries-run': path.join(GATED_DIR, 'berries-run'),
+  'white-room': path.join(GATED_DIR, 'white-room'),
+};
+
+const NOT_FOUND_HTML = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>404 Not Found</title>
+<style>body{font:15px system-ui,sans-serif;background:#fff;color:#1a1a1a;display:grid;place-items:center;height:100vh;margin:0}
+h1{font-size:22px;margin:0 0 6px}p{color:#666;margin:0}</style></head>
+<body><div><h1>404 Not Found</h1><p>The page you requested does not exist.</p></div></body></html>`;
+
+function sendNotFound(res) {
+  res.status(404).type('html').send(NOT_FOUND_HTML);
+}
+
+// --- tiny cookie helpers (no extra dependency for something this small) ---
+
+function parseCookies(req) {
+  const header = req.headers.cookie;
+  const out = Object.create(null);
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i === -1) continue;
+    const k = part.slice(0, i).trim();
+    if (k) out[k] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function setCookie(req, res, name, value, maxAgeSeconds) {
+  const parts = [`${name}=${encodeURIComponent(value)}`, 'HttpOnly', 'Path=/', 'SameSite=Lax', `Max-Age=${maxAgeSeconds}`];
+  if (req.secure) parts.push('Secure');
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+// --- sessions (menu unlock + per-app unlock) and one-time launch tokens ---
+
+const sessions = new Map(); // sid -> { menuExp, apps: Map<appName, expiry> }
+const launchTokens = new Map(); // token -> { sid, app, exp }
+
+const MENU_SESSION_MS = 15 * 60 * 1000; // how long the menu stays reachable after the code is typed
+const APP_UNLOCK_MS = 2 * 60 * 60 * 1000; // how long an opened app stays reachable (so refreshing it still works)
+const LAUNCH_TOKEN_MS = 60 * 1000; // how long a /x/<token> link is valid before it 404s
+
+function getSession(req) {
+  const sid = parseCookies(req).sid;
+  const session = sid && sessions.get(sid);
+  return session || null;
+}
+
+function getOrCreateSession(req, res) {
+  let session = getSession(req);
+  if (session) return session;
+  const sid = crypto.randomBytes(18).toString('base64url');
+  session = { apps: new Map(), menuExp: 0 };
+  sessions.set(sid, session);
+  setCookie(req, res, 'sid', sid, APP_UNLOCK_MS / 1000);
+  return session;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [token, rec] of launchTokens) if (rec.exp < now) launchTokens.delete(token);
+  for (const [sid, session] of sessions) {
+    for (const [appName, exp] of session.apps) if (exp < now) session.apps.delete(appName);
+    if (session.menuExp < now && session.apps.size === 0) sessions.delete(sid);
+  }
+}, 5 * 60 * 1000);
+
+// --- routes ---
+
+app.post('/api/menu-key', (req, res) => {
+  const code = req.body && typeof req.body.code === 'string' ? req.body.code : '';
+  if (code !== MENU_CODE) return sendNotFound(res); // say nothing more than "no such thing"
+  const session = getOrCreateSession(req, res);
+  session.menuExp = Date.now() + MENU_SESSION_MS;
+  res.json({ ok: true });
+});
+
+app.get('/menu', (req, res) => {
+  const session = getSession(req);
+  if (!session || session.menuExp < Date.now()) return sendNotFound(res);
+  res.sendFile(path.join(GATED_DIR, 'menu.html'));
+});
+
+app.post('/api/launch', (req, res) => {
+  const session = getSession(req);
+  if (!session || session.menuExp < Date.now()) return sendNotFound(res);
+  const appName = req.body && req.body.app;
+  if (!Object.prototype.hasOwnProperty.call(APPS, appName)) return sendNotFound(res);
+
+  const sid = parseCookies(req).sid;
+  const token = crypto.randomBytes(16).toString('base64url');
+  launchTokens.set(token, { sid, app: appName, exp: Date.now() + LAUNCH_TOKEN_MS });
+  session.apps.set(appName, Date.now() + APP_UNLOCK_MS);
+  res.json({ url: `/x/${token}` });
+});
+
+app.get('/x/:token', (req, res) => {
+  const rec = launchTokens.get(req.params.token);
+  launchTokens.delete(req.params.token); // single use, win or lose
+  const sid = parseCookies(req).sid;
+  if (!rec || rec.exp < Date.now() || rec.sid !== sid) return sendNotFound(res);
+  res.redirect(302, `/app/${rec.app}/`);
+});
+
+app.get('/app/:app', (req, res) => res.redirect(301, `/app/${req.params.app}/`));
+
+app.get('/app/:app/*', (req, res) => {
+  const appDir = APPS[req.params.app];
+  const session = getSession(req);
+  const unlockedUntil = appDir && session && session.apps.get(req.params.app);
+  if (!appDir || !unlockedUntil || unlockedUntil < Date.now()) return sendNotFound(res);
+
+  const rel = req.params[0] || 'index.html';
+  const filePath = path.normalize(path.join(appDir, rel));
+  if (filePath !== appDir && !filePath.startsWith(appDir + path.sep)) return sendNotFound(res);
+
+  res.sendFile(filePath, (err) => { if (err && !res.headersSent) sendNotFound(res); });
+});
+
+// The public landing page (and nothing else — everything above is gated).
 app.use(express.static(path.join(__dirname, 'public')));
+app.use((req, res) => sendNotFound(res));
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
