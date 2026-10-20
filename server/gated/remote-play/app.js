@@ -170,12 +170,20 @@ function connect() {
   const ws = new WebSocket(signalingUrl());
   state.ws = ws;
 
+  // The socket can open successfully while the server is still stuck doing
+  // something else (e.g. a slow TURN credential lookup) and never answer our
+  // auth message. Give up and retry rather than sitting on "Connecting…" forever.
+  let authTimer = setTimeout(() => {
+    if (ws.readyState === WebSocket.OPEN) ws.close(4008, 'auth timeout');
+  }, 10000);
+
   ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', role: 'viewer', key: state.key }));
 
   ws.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'auth-ok') {
+      clearTimeout(authTimer);
       state.authed = true;
       state.retry = 0;
       state.iceServers = msg.iceServers || [];
@@ -190,6 +198,7 @@ function connect() {
   };
 
   ws.onclose = (ev) => {
+    clearTimeout(authTimer);
     if (state.ws !== ws) return; // we closed it on purpose
     state.ws = null;
     closeSession();

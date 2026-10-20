@@ -239,12 +239,15 @@ async function getIceServers() {
 
   if (env.CF_TURN_KEY_ID && env.CF_TURN_API_TOKEN) {
     try {
+      // A stuck or slow Cloudflare request must never hang a viewer's login,
+      // so give up on it quickly and just use whatever ICE servers we already have.
       const res = await fetch(
         `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.CF_TURN_KEY_ID)}/credentials/generate-ice-servers`,
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${env.CF_TURN_API_TOKEN}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ ttl: 86400 }),
+          signal: AbortSignal.timeout(5000),
         },
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
