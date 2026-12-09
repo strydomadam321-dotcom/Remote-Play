@@ -187,5 +187,50 @@ video {
   .idle, .idle-num.swap { animation: none; }
 }
 
+/* Phone controls: joystick moves the PC's cursor, two buttons click. */
+.touch { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.joy, .tbtn {
+  position: absolute;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.joy {
+  left: calc(24px + env(safe-area-inset-left));
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+}
+.joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+.tbtn {
+  width: 84px;
+  height: 84px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 16px;
+}
+.touch-ui .overlay.hint { display: none; }
+.tbtn.down { background: rgba(255, 255, 255, 0.45); }
+#btn-left { right: calc(24px + env(safe-area-inset-right)); }
+#btn-right { right: calc(120px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); }
+
 .stage.locked { cursor: none; }
 .stage.locked .bar { pointer-events: none; }

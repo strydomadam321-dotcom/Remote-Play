@@ -13,6 +13,7 @@ const els = {
   sens: $('sens'), sensValue: $('sens-value'),
   fullscreen: $('fullscreen-btn'), signOut: $('disconnect-btn'),
   idle: $('idle'), idleNum: $('idle-num'),
+  touch: $('touch'), joy: $('joy'), joyKnob: $('joy-knob'),
 };
 
 // ---------------------------------------------------------------------------
@@ -69,6 +70,102 @@ const state = {
 const mode = () => els.mouseMode.value;
 const isLocked = () => document.pointerLockElement === els.stage;
 const isLive = () => state.session?.pc.connectionState === 'connected';
+
+// ---------------------------------------------------------------------------
+// Phone controls: a joystick that moves the PC's cursor and two click buttons.
+// Shown on touch devices (or with ?touch in the address) while the stream is live.
+
+const TOUCH_UI = matchMedia('(pointer: coarse)').matches || location.search.includes('touch');
+if (TOUCH_UI) document.body.classList.add('touch-ui');
+const joy = { id: null, nx: 0, ny: 0, timer: null, rx: 0, ry: 0 };
+const JOY_MAX_SPEED = 20; // PC pixels per tick at full push (before the Sensitivity slider)
+
+function joyTick() {
+  state.lastActivity = Date.now(); // holding the stick counts as activity for the idle timer
+  const m = Math.hypot(joy.nx, joy.ny);
+  if (m < 0.12) return;
+  // Speed grows with the square of the push: precise near the middle, fast at the edge.
+  const speed = (Number(els.sens.value) || 1) * JOY_MAX_SPEED * m * m;
+  joy.rx += (joy.nx / m) * speed;
+  joy.ry += (joy.ny / m) * speed;
+  const dx = Math.trunc(joy.rx);
+  const dy = Math.trunc(joy.ry);
+  joy.rx -= dx;
+  joy.ry -= dy;
+  if (dx || dy) sendMouse({ t: 'mm', x: dx, y: dy });
+}
+
+function joyMove(e) {
+  const r = els.joy.getBoundingClientRect();
+  const radius = r.width / 2 - 30;
+  let x = e.clientX - (r.left + r.width / 2);
+  let y = e.clientY - (r.top + r.height / 2);
+  const d = Math.hypot(x, y);
+  if (d > radius) { x = (x / d) * radius; y = (y / d) * radius; }
+  joy.nx = x / radius;
+  joy.ny = y / radius;
+  els.joyKnob.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+function joyStop() {
+  joy.id = null;
+  joy.nx = joy.ny = joy.rx = joy.ry = 0;
+  clearInterval(joy.timer);
+  joy.timer = null;
+  els.joyKnob.style.transform = '';
+}
+
+els.joy.addEventListener('pointerdown', (e) => {
+  if (joy.id !== null) return;
+  e.preventDefault();
+  joy.id = e.pointerId;
+  els.joy.setPointerCapture(e.pointerId);
+  joyMove(e);
+  joy.timer = setInterval(joyTick, 16);
+});
+els.joy.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) joyMove(e); });
+for (const type of ['pointerup', 'pointercancel']) {
+  els.joy.addEventListener(type, (e) => { if (e.pointerId === joy.id) joyStop(); });
+}
+
+for (const btn of els.touch.querySelectorAll('.tbtn')) {
+  const b = Number(btn.dataset.b);
+  const release = () => {
+    btn.classList.remove('down');
+    if (state.pressedButtons.delete(b)) sendInput({ t: 'mu', b });
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+    btn.classList.add('down');
+    state.lastActivity = Date.now();
+    state.pressedButtons.add(b);
+    sendInput({ t: 'md', b });
+  });
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// Called whenever the controls hide (stream ended, paused, signed out).
+function resetTouch() {
+  joyStop();
+  for (const btn of els.touch.querySelectorAll('.tbtn')) {
+    btn.classList.remove('down');
+    const b = Number(btn.dataset.b);
+    if (state.pressedButtons.delete(b)) sendInput({ t: 'mu', b });
+  }
+}
+
+// On a phone, taps on the picture itself do nothing: the joystick and buttons do the work.
+if (TOUCH_UI) {
+  for (const type of ['mousedown', 'mouseup', 'mousemove']) {
+    els.stage.addEventListener(type, (e) => {
+      if (e.target instanceof Element && e.target.closest('#bar')) return;
+      e.stopPropagation();
+    }, true);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // UI
@@ -135,6 +232,9 @@ function updateUi() {
   const locked = isLocked();
   els.stage.classList.toggle('locked', locked);
   els.fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  const showTouch = TOUCH_UI && state.phase === 'live';
+  els.touch.hidden = !showTouch;
+  if (!showTouch) resetTouch();
   els.idle.hidden = state.phase !== 'idle';
   if (state.phase === 'idle') startIdleAnimation(); else stopIdleAnimation();
 
