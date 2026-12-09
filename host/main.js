@@ -54,6 +54,40 @@ function normalizeServerUrl(value) {
   return url.toString();
 }
 
+// Render's free plan puts the server to sleep after 15 minutes with no HTTP
+// request, and websocket traffic doesn't count. That drops the stream and sends
+// the host and viewer into a reconnect. While someone is watching, hit /healthz
+// every few minutes so the server stays awake. Not done while idle, so the free
+// instance can still sleep when nobody is using it.
+const KEEP_AWAKE_MS = 5 * 60 * 1000;
+let keepAwakeTimer = null;
+
+function healthUrl() {
+  const url = new URL(config.serverUrl);
+  url.protocol = url.protocol === 'ws:' ? 'http:' : 'https:';
+  url.pathname = '/healthz';
+  url.search = '';
+  return url.toString();
+}
+
+async function pingServer() {
+  try {
+    await fetch(healthUrl(), { signal: AbortSignal.timeout(10000) });
+  } catch {
+    // The websocket reconnect logic already handles a real outage.
+  }
+}
+
+function setKeepAwake(on) {
+  if (on && keepAwakeTimer === null) {
+    pingServer();
+    keepAwakeTimer = setInterval(pingServer, KEEP_AWAKE_MS);
+  } else if (!on && keepAwakeTimer !== null) {
+    clearInterval(keepAwakeTimer);
+    keepAwakeTimer = null;
+  }
+}
+
 async function listScreens() {
   const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
   const displays = screen.getAllDisplays();
@@ -169,6 +203,7 @@ ipcMain.on('release-all', (e) => {
 
 ipcMain.on('streaming', (e, on) => {
   if (!fromWin(e)) return;
+  setKeepAwake(!!on);
   // Keep the monitor awake while someone is watching so the capture doesn't go black.
   if (on && displaySleepBlocker === null) {
     displaySleepBlocker = powerSaveBlocker.start('prevent-display-sleep');

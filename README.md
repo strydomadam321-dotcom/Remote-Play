@@ -108,7 +108,8 @@ releases the mouse and is also sent to the game.
   and keeps the display awake while someone is watching. Windows' lock screen and UAC
   prompts can't be controlled remotely, so turn off auto-lock if you need it.
 - Render's free plan sleeps the server when it's idle. The host reconnects on its own,
-  and opening the site wakes the server up (allow about a minute).
+  and opening the site wakes the server up (allow about a minute). While someone is
+  watching, the host pings the server every 5 minutes so it doesn't sleep mid-session.
 
 ## Local testing
 
