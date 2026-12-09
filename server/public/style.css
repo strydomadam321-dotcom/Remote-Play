@@ -228,6 +228,15 @@ video {
   font-size: 16px;
 }
 .touch-ui .overlay.hint { display: none; }
+.vcursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 24px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='24' viewBox='0 0 20 24'%3E%3Cpath d='M1 1v18l5-4.5 3.5 8 3-1.4-3.5-7.8H16z' fill='white' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat;
+}
 .tbtn.down { background: rgba(255, 255, 255, 0.45); }
 #btn-left { right: calc(24px + env(safe-area-inset-right)); }
 #btn-right { right: calc(120px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); }

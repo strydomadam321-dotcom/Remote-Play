@@ -13,7 +13,7 @@ const els = {
   sens: $('sens'), sensValue: $('sens-value'),
   fullscreen: $('fullscreen-btn'), signOut: $('disconnect-btn'),
   idle: $('idle'), idleNum: $('idle-num'),
-  touch: $('touch'), joy: $('joy'), joyKnob: $('joy-knob'),
+  touch: $('touch'), joy: $('joy'), joyKnob: $('joy-knob'), vcursor: $('vcursor'),
 };
 
 // ---------------------------------------------------------------------------
@@ -80,19 +80,38 @@ if (TOUCH_UI) document.body.classList.add('touch-ui');
 const joy = { id: null, nx: 0, ny: 0, timer: null, rx: 0, ry: 0 };
 const JOY_MAX_SPEED = 20; // PC pixels per tick at full push (before the Sensitivity slider)
 
+// The stream doesn't show the PC's cursor, so the viewer keeps its own position (0..1 across
+// the picture), draws a cursor there and tells the PC where to put the real one.
+const vcur = { x: 0.5, y: 0.5 };
+
+function placeCursor() {
+  const vw = els.video.videoWidth;
+  const vh = els.video.videoHeight;
+  if (!vw || !vh) return;
+  const r = els.video.getBoundingClientRect();
+  const o = els.touch.getBoundingClientRect();
+  const scale = Math.min(r.width / vw, r.height / vh);
+  const w = vw * scale;
+  const h = vh * scale;
+  const left = r.left - o.left + (r.width - w) / 2 + vcur.x * w;
+  const top = r.top - o.top + (r.height - h) / 2 + vcur.y * h;
+  els.vcursor.style.transform = `translate(${left}px, ${top}px)`;
+}
+window.addEventListener('resize', placeCursor);
+els.video.addEventListener('resize', placeCursor);
+
 function joyTick() {
   state.lastActivity = Date.now(); // holding the stick counts as activity for the idle timer
   const m = Math.hypot(joy.nx, joy.ny);
   if (m < 0.12) return;
   // Speed grows with the square of the push: precise near the middle, fast at the edge.
   const speed = (Number(els.sens.value) || 1) * JOY_MAX_SPEED * m * m;
-  joy.rx += (joy.nx / m) * speed;
-  joy.ry += (joy.ny / m) * speed;
-  const dx = Math.trunc(joy.rx);
-  const dy = Math.trunc(joy.ry);
-  joy.rx -= dx;
-  joy.ry -= dy;
-  if (dx || dy) sendMouse({ t: 'mm', x: dx, y: dy });
+  const vw = els.video.videoWidth || 1280;
+  const vh = els.video.videoHeight || 720;
+  vcur.x = Math.min(1, Math.max(0, vcur.x + ((joy.nx / m) * speed) / vw));
+  vcur.y = Math.min(1, Math.max(0, vcur.y + ((joy.ny / m) * speed) / vh));
+  placeCursor();
+  sendMouse({ t: 'ma', x: vcur.x, y: vcur.y });
 }
 
 function joyMove(e) {
@@ -140,6 +159,7 @@ for (const btn of els.touch.querySelectorAll('.tbtn')) {
     btn.classList.add('down');
     state.lastActivity = Date.now();
     state.pressedButtons.add(b);
+    sendInput({ t: 'ma', x: vcur.x, y: vcur.y }); // same channel as the click, so it lands first
     sendInput({ t: 'md', b });
   });
   btn.addEventListener('pointerup', release);
@@ -234,7 +254,7 @@ function updateUi() {
   els.fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
   const showTouch = TOUCH_UI && state.phase === 'live';
   els.touch.hidden = !showTouch;
-  if (!showTouch) resetTouch();
+  if (showTouch) placeCursor(); else resetTouch();
   els.idle.hidden = state.phase !== 'idle';
   if (state.phase === 'idle') startIdleAnimation(); else stopIdleAnimation();
 
