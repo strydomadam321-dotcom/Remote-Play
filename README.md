@@ -3,10 +3,6 @@
 A small Parsec-style setup: play your Windows PC from a browser, at up to 60 fps,
 with full keyboard and mouse (WASD, Space, Esc, F-keys, hotbar scrolling, and so on).
 
-The public site at your domain is a decoy landing page. Remote Play (plus two other
-small pages) sits behind a [hidden menu](#hidden-menu) that only opens if you type a
-phrase into the page's search bar.
-
 ```
  Laptop browser  ◄──── video (WebRTC, H.264) ────  Host app on your PC
  (your website)  ───── keys + mouse (data channel) ►  (Electron, Windows)
@@ -14,9 +10,8 @@ phrase into the page's search bar.
         └──────────── signaling only ──── Render server ─┘
 ```
 
-- **`server/`** runs on Render. It serves the landing page, the hidden menu, and the
-  viewer page, and introduces the laptop and the PC to each other. Video does not
-  pass through it.
+- **`server/`** runs on Render. It serves the viewer page and introduces the laptop and
+  the PC to each other. Video does not pass through it.
 - **`host/`** runs on the gaming PC. It captures the screen with the GPU's hardware
   encoder and types the keys and mouse input it receives from the viewer.
 
@@ -79,9 +74,7 @@ remote access.
 
 ## 4. Play from the laptop
 
-Open your site in **Chrome or Edge**, type the [menu phrase](#hidden-menu) into the
-search bar, and pick **Remote Play** from the menu. Enter the access key, then click
-the video.
+Open your site in **Chrome or Edge**, enter the access key, then click the video.
 
 | Action | What it does |
 | --- | --- |
@@ -101,39 +94,6 @@ Firefox and Safari work too, but they can't capture Esc in fullscreen. There, Es
 releases the mouse and is also sent to the game.
 
 ---
-
-## Hidden menu
-
-The site everyone else sees is `server/public/index.html` — a fake "AI dropshipping
-course" landing page. It doesn't link to Remote Play, Berries Run, or White Room
-anywhere; nothing ties the domain to them unless you know the trick:
-
-1. Type **`opsec_menu!`** into the page's search bar and press Enter.
-2. The server checks the phrase (not the page's own JavaScript, so it isn't just
-   sitting in view-source) and, if it matches, sends you to `/menu`.
-3. The menu has three buttons. Clicking one opens a random, one-time link like
-   `/x/a1b2c3…` that expires in 60 seconds and 404s if reused or shared.
-4. From there you're "in" for 2 hours — `/menu` and the apps you opened stay
-   reachable without retyping the phrase, even after a refresh.
-
-Change the phrase by setting `MENU_CODE` in Render's Environment tab (16+ characters
-recommended, same rules as `ACCESS_KEY`). Without it, the phrase is `opsec_menu!`.
-
-**What this does and doesn't protect against:** it keeps the pages out of search
-engines, off browser history on a shared computer, and unusable if a `/x/…` link is
-ever shared or bookmarked. It is **not** real security — anyone who opens the
-browser's dev tools while using the menu can see exactly where it goes
-(`/app/remote-play/`, etc.), and once "in," that path stays reachable from the same
-browser for 2 hours. Remote Play's own `ACCESS_KEY` is the thing actually guarding
-control of your PC; the menu just keeps casual visitors from noticing these pages
-exist at all.
-
-The three apps:
-- **Remote Play** — the streaming setup described above.
-- **Berries Run** — a small neon platformer.
-- **White Room** — a placeholder: an empty white 3D room you can walk around in
-  (WASD + mouse look, click to capture the pointer). Swap in your own scene later by
-  editing `server/gated/white-room/index.html`.
 
 ## Minecraft tips
 
@@ -159,8 +119,7 @@ node --env-file=.env.local server.js
 ```
 
 Then set `"serverUrl": "ws://localhost:3000/ws"` and the key from `server/.env.local`
-in `host/config.json`, and open http://localhost:3000 — type `opsec_menu!` into the
-search bar to reach the menu.
+in `host/config.json`, and open http://localhost:3000.
 
 ## Security notes
 
@@ -170,5 +129,5 @@ search bar to reach the menu.
   access or shell, and when the viewer disconnects, all held keys are released.
 - **Sign out** in the viewer forgets the saved key on that device.
 - `host/config.json` and `.env*` files are gitignored. Don't commit your key.
-- The [hidden menu](#hidden-menu) is obscurity, not a lock — see that section for
-  exactly what it does and doesn't stop.
+- The viewer page itself is public. It has a `noindex` tag, but anyone who finds the URL
+  sees the login form. The `ACCESS_KEY` is what protects your PC.
