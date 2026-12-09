@@ -153,18 +153,23 @@ async function capture() {
   // Scale to the chosen height, keeping the screen's shape; never upscale.
   const height = Math.min(state.quality.height, sc.height);
   const width = Math.round((sc.width * height) / sc.height);
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      mandatory: {
-        chromeMediaSource: 'desktop',
-        chromeMediaSourceId: sc.id,
-        maxWidth: width,
-        maxHeight: height,
-        maxFrameRate: 60,
-      },
+  const video = {
+    mandatory: {
+      chromeMediaSource: 'desktop',
+      chromeMediaSourceId: sc.id,
+      maxWidth: width,
+      maxHeight: height,
+      maxFrameRate: 60,
     },
-  });
+  };
+  let stream;
+  try {
+    // The audio is the PC's own sound: whatever the speakers are playing.
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { mandatory: { chromeMediaSource: 'desktop' } }, video });
+  } catch (err) {
+    log(`No sound (${err.message}), sending video only`);
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video });
+  }
   const track = stream.getVideoTracks()[0];
   // 'motion' tells the encoder to keep the frame rate up and drop detail instead.
   track.contentHint = 'motion';
@@ -224,6 +229,10 @@ async function startSession() {
   const transceiver = pc.addTransceiver(s.stream.getVideoTracks()[0], { direction: 'sendonly', streams: [s.stream] });
   s.sender = transceiver.sender;
   preferCodecs(transceiver);
+  const audio = s.stream.getAudioTracks()[0];
+  // Its own stream, so the browser never delays the picture to line it up with the sound.
+  if (audio) s.audioSender = pc.addTransceiver(audio, { direction: 'sendonly', streams: [new MediaStream([audio])] }).sender;
+  log(audio ? 'Sending sound' : 'No sound track');
 
   // Keys and clicks must arrive, in order. Mouse movement is disposable.
   s.input = pc.createDataChannel('input', { ordered: true });
@@ -310,6 +319,8 @@ async function recapture() {
     return;
   }
   await s.sender.replaceTrack(stream.getVideoTracks()[0]);
+  const audio = stream.getAudioTracks()[0];
+  if (audio && s.audioSender) await s.audioSender.replaceTrack(audio);
   s.stream.getTracks().forEach((t) => t.stop());
   s.stream = stream;
   await applyEncoding(s.sender);

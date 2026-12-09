@@ -14,7 +14,16 @@ const els = {
   fullscreen: $('fullscreen-btn'), signOut: $('disconnect-btn'),
   idle: $('idle'), idleNum: $('idle-num'),
   touch: $('touch'), joy: $('joy'), joyKnob: $('joy-knob'), vcursor: $('vcursor'),
+  audio: $('audio'), sound: $('sound-btn'),
 };
+
+// Sound starts off because browsers only allow it after a click or tap.
+els.sound.addEventListener('click', () => {
+  els.audio.muted = !els.audio.muted;
+  els.sound.textContent = els.audio.muted ? 'Sound off' : 'Sound on';
+  if (!els.audio.muted) els.audio.play().catch(() => {});
+  els.sound.blur(); // so Space or Enter go to the PC, not back to this button
+});
 
 // ---------------------------------------------------------------------------
 // Storage (wrapped: private windows can throw)
@@ -393,6 +402,11 @@ async function acceptOffer(d) {
     if (s.ready) signal(msg); else s.pending.push(msg);
   };
   pc.ontrack = (e) => {
+    if (e.track.kind === 'audio') {
+      els.audio.srcObject = new MediaStream([e.track]);
+      els.audio.play().catch(() => {});
+      return;
+    }
     // Ask for the smallest possible playout buffer: we want latency, not smoothness.
     try { e.receiver.jitterBufferTarget = 0; } catch { /* unsupported */ }
     try { e.receiver.playoutDelayHint = 0; } catch { /* unsupported */ }
@@ -439,6 +453,7 @@ function closeSession() {
     try { s.pc.close(); } catch { /* ignore */ }
   }
   els.video.srcObject = null;
+  els.audio.srcObject = null;
   els.screen.disabled = true;
 }
 
