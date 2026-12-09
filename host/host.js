@@ -25,6 +25,27 @@ function log(text) {
   const el = $('log');
   const time = new Date().toLocaleTimeString();
   el.textContent = `[${time}] ${text}\n${el.textContent}`.slice(0, 20000);
+  host.log(text);
+}
+
+// A step that never finishes must not block every later viewer, so give up on it.
+function withTimeout(promise, ms, what) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms / 1000}s`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Start (or restart) streaming to the viewer. On failure, clean up and say why
+// in the log; the viewer asks again if it doesn't get an offer.
+async function startSessionSafely() {
+  try {
+    await withTimeout(startSession(), 20000, 'Starting the stream');
+  } catch (err) {
+    log(`Couldn't start the stream: ${err.message || err}`);
+    stopSession();
+  }
 }
 
 function setRow(id, kind, text) {
@@ -55,7 +76,7 @@ function connect() {
         break;
       case 'viewer-joined':
         log('Viewer joined');
-        enqueue(startSession);
+        enqueue(startSessionSafely);
         break;
       case 'viewer-left':
         log('Viewer left');
@@ -107,7 +128,7 @@ async function onSignal(d) {
   if (!d || typeof d !== 'object') return;
   if (d.kind === 'restart') {
     log('Viewer asked to reconnect');
-    return startSession();
+    return startSessionSafely();
   }
   const s = state.session;
   if (!s || d.sid !== s.sid) return;
@@ -194,6 +215,7 @@ async function startSession() {
   const s = { sid: crypto.randomUUID(), pc: null, sender: null, stream: null, input: null, mouse: null, ready: false, pending: [] };
   state.session = s;
 
+  log('Starting stream');
   state.screens = await host.getScreens();
   s.stream = await capture();
 
@@ -238,6 +260,7 @@ async function startSession() {
   s.ready = true;
   s.pending.splice(0).forEach(signal);
   setRow('viewer', 'warn', 'Connecting…');
+  log('Offer sent to viewer');
 }
 
 function stopSession() {

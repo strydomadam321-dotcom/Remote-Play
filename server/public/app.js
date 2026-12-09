@@ -106,6 +106,17 @@ function setPhase(phase) {
   };
   setStatus(...labels[phase]);
   updateUi();
+
+  // If the host never answers (or the call stalls), ask it to start over rather
+  // than sitting on "Starting stream…" forever. Re-arms itself until we go live.
+  clearTimeout(state.startWatchdog);
+  if (phase === 'starting') {
+    state.startWatchdog = setTimeout(() => {
+      if (state.phase !== 'starting') return;
+      signal({ kind: 'restart' });
+      setPhase('starting');
+    }, 15000);
+  }
 }
 
 function setOverlay(text, buttonLabel = null, onClick = null, hint = false) {

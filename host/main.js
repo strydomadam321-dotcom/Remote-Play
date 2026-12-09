@@ -197,6 +197,17 @@ ipcMain.on('status', (e, text) => {
   if (fromWin(e) && typeof text === 'string') setTrayStatus(text);
 });
 
+// Keep a copy of the window's log on disk (userData/host.log) so a stuck stream
+// can be diagnosed without opening the window. Trimmed when it gets large.
+ipcMain.on('log', (e, text) => {
+  if (!fromWin(e) || typeof text !== 'string') return;
+  const file = path.join(app.getPath('userData'), 'host.log');
+  try {
+    if (fs.existsSync(file) && fs.statSync(file).size > 1_000_000) fs.writeFileSync(file, '');
+    fs.appendFileSync(file, `${new Date().toISOString()} ${text.slice(0, 1000)}\n`);
+  } catch { /* logging must never break the host */ }
+});
+
 ipcMain.on('release-all', (e) => {
   if (fromWin(e)) input.releaseAll();
 });

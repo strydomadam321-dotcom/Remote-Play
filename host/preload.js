@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld('host', {
   releaseAll: () => ipcRenderer.send('release-all'),
   setStreaming: (on) => ipcRenderer.send('streaming', !!on),
   setStatus: (text) => ipcRenderer.send('status', String(text)),
+  log: (text) => ipcRenderer.send('log', String(text)),
 });
