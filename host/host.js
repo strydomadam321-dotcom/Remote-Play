@@ -233,8 +233,23 @@ async function startSession() {
   s.mouse.onmessage = (e) => onViewerMessage(e.data);
   s.input.onclose = () => host.releaseAll();
 
+  // Diagnostics: why a connection never comes up (no relay candidate, TURN errors, ...).
+  pc.oniceconnectionstatechange = () => log(`ICE ${pc.iceConnectionState}`);
+  const seenErrors = new Set();
+  pc.onicecandidateerror = (e) => {
+    const line = `ICE server error ${e.errorCode} ${e.url || ''} ${e.errorText || ''}`.trim();
+    if (!seenErrors.has(line)) { seenErrors.add(line); log(line); }
+  };
+  const candidateCounts = {};
+  pc.onicegatheringstatechange = () => {
+    if (pc.iceGatheringState === 'complete') {
+      log(`Candidates gathered: ${Object.entries(candidateCounts).map(([k, n]) => `${k} x${n}`).join(', ') || 'none'}`);
+    }
+  };
   pc.onicecandidate = (e) => {
     if (!e.candidate) return;
+    const kind = `${e.candidate.type || '?'}/${e.candidate.protocol || '?'}`;
+    candidateCounts[kind] = (candidateCounts[kind] || 0) + 1;
     const msg = { kind: 'candidate', sid: s.sid, candidate: e.candidate.toJSON() };
     if (s.ready) signal(msg); else s.pending.push(msg);
   };
