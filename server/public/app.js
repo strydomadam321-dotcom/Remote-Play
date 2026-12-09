@@ -12,6 +12,7 @@ const els = {
   screen: $('screen-select'), quality: $('quality-select'), mouseMode: $('mouse-mode'),
   sens: $('sens'), sensValue: $('sens-value'),
   fullscreen: $('fullscreen-btn'), signOut: $('disconnect-btn'),
+  idle: $('idle'), idleNum: $('idle-num'),
 };
 
 // ---------------------------------------------------------------------------
@@ -52,7 +53,7 @@ const state = {
   retryTimer: null,
   iceServers: [],
   hostOnline: false,
-  phase: 'connecting', // connecting | offline | starting | live | failed | replaced
+  phase: 'connecting', // connecting | offline | starting | live | failed | replaced | idle
   failures: 0,
   session: null, // { sid, pc, input, mouse, ready, pending }
   signalQueue: Promise.resolve(),
@@ -103,6 +104,7 @@ function setPhase(phase) {
     live: ['ok', 'Live'],
     failed: ['bad', 'No connection'],
     replaced: ['bad', 'Opened elsewhere'],
+    idle: ['warn', 'Paused'],
   };
   setStatus(...labels[phase]);
   updateUi();
@@ -133,8 +135,11 @@ function updateUi() {
   const locked = isLocked();
   els.stage.classList.toggle('locked', locked);
   els.fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  els.idle.hidden = state.phase !== 'idle';
+  if (state.phase === 'idle') startIdleAnimation(); else stopIdleAnimation();
 
   switch (state.phase) {
+    case 'idle': return setOverlay('');
     case 'connecting': return setOverlay('Connecting to server…');
     case 'offline': return setOverlay('Your PC is offline. Start the host app on it.');
     case 'starting': return setOverlay('Starting stream…');
@@ -610,6 +615,71 @@ els.signOut.addEventListener('click', () => {
   state.authed = false;
   showLogin('', true);
 });
+
+// ---------------------------------------------------------------------------
+// Idle: after 10 minutes with no input, stop the stream so it isn't relaying
+// data nobody is watching. You stay signed in; any click brings it back.
+
+let IDLE_MS = 10 * 60 * 1000;
+state.lastActivity = Date.now();
+state.idleAnim = null;
+
+const noteActivity = () => { state.lastActivity = Date.now(); };
+for (const type of ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart']) {
+  window.addEventListener(type, noteActivity, { capture: true, passive: true });
+}
+
+function goIdle() {
+  releaseLocalInput(); // before the session closes, so nothing stays held on the PC
+  releaseMouse();
+  clearTimeout(state.retryTimer);
+  closeSocket(); // the server tells the host nobody is watching, so it stops capturing too
+  closeSession();
+  setPhase('idle');
+}
+
+function resumeFromIdle() {
+  state.lastActivity = Date.now();
+  state.retry = 0;
+  state.failures = 0;
+  connect();
+}
+
+setInterval(() => {
+  if (!state.authed || els.stage.hidden || state.phase === 'idle' || state.phase === 'replaced') return;
+  if (Date.now() - state.lastActivity >= IDLE_MS) goIdle();
+}, 5000);
+
+// The click that wakes it up is swallowed, so it doesn't also click on the PC.
+for (const type of ['mousedown', 'touchstart']) {
+  window.addEventListener(type, (e) => {
+    if (state.phase !== 'idle') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    resumeFromIdle();
+  }, true);
+}
+
+// A 6 that turns into a 7, then 67, on a loop.
+const IDLE_FRAMES = [['6', 900], ['7', 900], ['67', 1500]];
+function startIdleAnimation() {
+  if (state.idleAnim) return;
+  let i = 0;
+  const step = () => {
+    const [text, ms] = IDLE_FRAMES[i % IDLE_FRAMES.length];
+    i += 1;
+    els.idleNum.textContent = text;
+    els.idleNum.classList.remove('swap');
+    void els.idleNum.offsetWidth; // restart the CSS animation
+    els.idleNum.classList.add('swap');
+    state.idleAnim = setTimeout(step, ms);
+  };
+  step();
+}
+function stopIdleAnimation() {
+  clearTimeout(state.idleAnim);
+  state.idleAnim = null;
+}
 
 // ---------------------------------------------------------------------------
 // Stats
