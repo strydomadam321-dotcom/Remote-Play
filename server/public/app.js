@@ -760,7 +760,8 @@ state.lastActivity = Date.now();
 state.idleAnim = null;
 
 const noteActivity = () => { state.lastActivity = Date.now(); };
-for (const type of ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart']) {
+// Plain mouse movement doesn't count: one bump of the mouse or trackpad would start the 10 minutes over.
+for (const type of ['mousedown', 'keydown', 'wheel', 'touchstart']) {
   window.addEventListener(type, noteActivity, { capture: true, passive: true });
 }
 

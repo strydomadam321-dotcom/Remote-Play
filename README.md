@@ -110,9 +110,9 @@ releases the mouse and is also sent to the game.
 - Render's free plan sleeps the server when it's idle. The host reconnects on its own,
   and opening the site wakes the server up (allow about a minute). While someone is
   watching, the host pings the server every 5 minutes so it doesn't sleep mid-session.
-- After 10 minutes with no mouse or keyboard input in the viewer, the stream pauses
-  (you stay signed in) so a forgotten tab doesn't keep using TURN relay data. Click
-  anywhere to reconnect.
+- After 10 minutes with no click, key press, scroll or tap in the viewer (just moving
+  the mouse doesn't count), the stream pauses (you stay signed in) so a forgotten tab
+  doesn't keep using TURN relay data. Click anywhere to reconnect.
 
 ## Local testing
 
