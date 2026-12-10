@@ -171,20 +171,42 @@ video {
   cursor: pointer;
   animation: idle-in .3s ease-out;
 }
-.idle-num {
-  font: 800 112px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  letter-spacing: -3px;
-  font-variant-numeric: tabular-nums;
-}
-.idle-num.swap { animation: idle-swap .35s ease-out; }
 .idle-sub { margin: 0; color: var(--muted); text-align: center; }
 @keyframes idle-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes idle-swap {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: none; }
+
+/* Three strudels, a third of a loop apart, each jumping the fence as it passes. */
+.jump { width: min(620px, 94%); height: auto; }
+.run { animation: strudel-run 4.5s linear infinite both; }
+.run .hop { animation: strudel-hop 4.5s linear infinite both; }
+.run .tilt {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: strudel-tilt 4.5s ease-in-out infinite both;
+}
+.run.r2, .run.r2 * { animation-delay: -1.5s; }
+.run.r3, .run.r3 * { animation-delay: -3s; }
+@keyframes strudel-run {
+  0% { transform: translateX(-130px); opacity: 0; }
+  8% { opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  92% { opacity: 0; }
+  100% { transform: translateX(610px); opacity: 0; }
+}
+@keyframes strudel-hop {
+  0%, 30% { transform: translateY(0); animation-timing-function: cubic-bezier(.33, .67, .67, 1); }
+  50% { transform: translateY(-135px); animation-timing-function: cubic-bezier(.33, 0, .67, .33); }
+  70%, 100% { transform: translateY(0); }
+}
+@keyframes strudel-tilt {
+  0%, 27% { transform: rotate(0deg); }
+  36% { transform: rotate(-17deg); }
+  50% { transform: rotate(0deg); }
+  64% { transform: rotate(17deg); }
+  74%, 100% { transform: rotate(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .idle, .idle-num.swap { animation: none; }
+  .idle { animation: none; }
 }
 
 /* Phone controls: joystick moves the PC's cursor, two buttons click. */

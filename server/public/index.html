@@ -64,7 +64,44 @@
         </div>
       </div>
       <div id="idle" class="idle" hidden>
-        <div id="idle-num" class="idle-num">6</div>
+        <!-- Apple strudels hopping a fence, like counting sheep. -->
+        <svg class="jump" viewBox="0 0 600 250" aria-hidden="true">
+          <symbol id="strudel" viewBox="0 0 200 110">
+            <path d="M28 46C40 31 55 27 68 32C76 19 98 17 108 26C116 13 138 13 147 23C158 13 178 17 183 31C194 42 199 60 193 77C189 89 176 93 160 94L42 99C20 100 7 89 7 71C7 59 15 49 28 46Z" fill="#e8933c"/>
+            <g fill="#bd5f1a">
+              <path d="M40 43C50 32 61 32 68 36C75 43 81 52 83 62C69 58 51 52 40 43Z"/>
+              <path d="M80 29C91 22 102 24 108 30C115 38 120 49 121 61C107 53 91 42 80 29Z"/>
+              <path d="M120 24C131 18 142 20 147 26C154 34 158 46 159 58C146 49 131 37 120 24Z"/>
+              <path d="M159 23C170 21 179 26 182 34C188 43 191 53 189 63C178 53 166 38 159 23Z"/>
+              <path d="M52 90C100 83 150 86 192 71C190 87 176 92 160 93L52 98Z"/>
+            </g>
+            <g fill="none" stroke="#f9dc92" stroke-width="7" stroke-linecap="round">
+              <path d="M69 34C82 43 91 56 95 71"/>
+              <path d="M109 28C122 38 130 52 134 69"/>
+              <path d="M148 25C160 35 169 49 172 65"/>
+              <path d="M48 78C90 69 140 75 187 60" stroke="#f8c675" stroke-width="5"/>
+            </g>
+            <path d="M28 46C40 31 55 27 68 32C76 19 98 17 108 26C116 13 138 13 147 23C158 13 178 17 183 31C194 42 199 60 193 77C189 89 176 93 160 94L42 99C20 100 7 89 7 71C7 59 15 49 28 46ZM68 32C77 37 84 44 88 52M108 26C117 32 124 40 128 49M147 23C155 29 162 37 166 46" fill="none" stroke="#7a2e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M45 40l7-3M54 45l6 2M47 49l5-4M85 31l7-3M94 35l6 3M90 40l6-2M99 28l5 2M124 26l7-3M133 31l5 4M126 36l7-1M141 25l5 2M163 28l6-1M171 34l5 4M165 39l6 0" fill="none" stroke="#fff4da" stroke-width="3.5" stroke-linecap="round"/>
+            <ellipse cx="30" cy="73" rx="21" ry="24" fill="#f6c570" stroke="#7a2e0b" stroke-width="3"/>
+            <ellipse cx="30" cy="73" rx="14" ry="17" fill="#9d4c17" stroke="#d9862f" stroke-width="3"/>
+            <g fill="#ffdd8c" stroke="#8c4310" stroke-width="1.5" stroke-linejoin="round">
+              <rect x="21" y="62" width="11" height="11" rx="2" transform="rotate(-18 26 67)"/>
+              <rect x="29" y="72" width="11" height="11" rx="2" transform="rotate(24 34 77)"/>
+              <rect x="20" y="76" width="9" height="9" rx="2" transform="rotate(12 24 80)"/>
+            </g>
+          </symbol>
+          <path d="M0 222H600" stroke="#2c3440" stroke-width="3"/>
+          <g fill="#a8713f" stroke="#58350f" stroke-width="3" stroke-linejoin="round">
+            <path d="M258 169h84v10h-84zM258 195h84v10h-84z"/>
+            <path d="M268 222v-64l8-10 8 10v64zM292 222v-64l8-10 8 10v64zM316 222v-64l8-10 8 10v64z"/>
+          </g>
+          <g transform="translate(0 163)">
+            <g class="run"><g class="hop"><g class="tilt"><use href="#strudel" width="120" height="66"/></g></g></g>
+            <g class="run r2"><g class="hop"><g class="tilt"><use href="#strudel" width="120" height="66"/></g></g></g>
+            <g class="run r3"><g class="hop"><g class="tilt"><use href="#strudel" width="120" height="66"/></g></g></g>
+          </g>
+        </svg>
         <p class="idle-sub">paused after 10 minutes idle<br>click anywhere to reconnect</p>
       </div>
     </div>

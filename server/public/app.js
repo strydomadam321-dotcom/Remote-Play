@@ -12,7 +12,7 @@ const els = {
   screen: $('screen-select'), quality: $('quality-select'), mouseMode: $('mouse-mode'),
   sens: $('sens'), sensValue: $('sens-value'),
   fullscreen: $('fullscreen-btn'), signOut: $('disconnect-btn'),
-  idle: $('idle'), idleNum: $('idle-num'),
+  idle: $('idle'),
   touch: $('touch'), joy: $('joy'), joyKnob: $('joy-knob'), vcursor: $('vcursor'),
   audio: $('audio'), sound: $('sound-btn'),
 };
@@ -265,7 +265,6 @@ function updateUi() {
   els.touch.hidden = !showTouch;
   if (showTouch) placeCursor(); else resetTouch();
   els.idle.hidden = state.phase !== 'idle';
-  if (state.phase === 'idle') startIdleAnimation(); else stopIdleAnimation();
 
   switch (state.phase) {
     case 'idle': return setOverlay('');
@@ -757,7 +756,6 @@ els.signOut.addEventListener('click', () => {
 
 let IDLE_MS = 10 * 60 * 1000;
 state.lastActivity = Date.now();
-state.idleAnim = null;
 
 const noteActivity = () => { state.lastActivity = Date.now(); };
 // Plain mouse movement doesn't count: one bump of the mouse or trackpad would start the 10 minutes over.
@@ -794,27 +792,6 @@ for (const type of ['mousedown', 'touchstart']) {
     e.stopImmediatePropagation();
     resumeFromIdle();
   }, true);
-}
-
-// A 6 that turns into a 7, then 67, on a loop.
-const IDLE_FRAMES = [['6', 900], ['7', 900], ['67', 1500]];
-function startIdleAnimation() {
-  if (state.idleAnim) return;
-  let i = 0;
-  const step = () => {
-    const [text, ms] = IDLE_FRAMES[i % IDLE_FRAMES.length];
-    i += 1;
-    els.idleNum.textContent = text;
-    els.idleNum.classList.remove('swap');
-    void els.idleNum.offsetWidth; // restart the CSS animation
-    els.idleNum.classList.add('swap');
-    state.idleAnim = setTimeout(step, ms);
-  };
-  step();
-}
-function stopIdleAnimation() {
-  clearTimeout(state.idleAnim);
-  state.idleAnim = null;
 }
 
 // ---------------------------------------------------------------------------
