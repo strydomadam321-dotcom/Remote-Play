@@ -82,9 +82,12 @@ const isLive = () => state.session?.pc.connectionState === 'connected';
 
 // ---------------------------------------------------------------------------
 // Phone controls: a joystick that moves the PC's cursor and two click buttons.
-// Shown on touch devices (or with ?touch in the address) while the stream is live.
+// Shown on phones and tablets (or with ?touch in the address) while the stream is live.
 
-const TOUCH_UI = matchMedia('(pointer: coarse)').matches || location.search.includes('touch');
+// A touchscreen Windows laptop also reports a "coarse" pointer (folded back, or in tablet mode),
+// but it has a real mouse and keyboard, so Windows never gets these.
+const TOUCH_UI = (matchMedia('(pointer: coarse)').matches && !navigator.userAgent.includes('Windows'))
+  || location.search.includes('touch');
 if (TOUCH_UI) document.body.classList.add('touch-ui');
 const joy = { id: null, nx: 0, ny: 0, timer: null, rx: 0, ry: 0 };
 const JOY_MAX_SPEED = 20; // PC pixels per tick at full push (before the Sensitivity slider)
@@ -352,6 +355,7 @@ function connect() {
     if (!state.authed) {
       return showLogin('Couldn\'t reach the server. If it was asleep it may need a minute to wake up, so try again.');
     }
+    if (isAway()) return goIdle();
     const delay = Math.min(15000, 1000 * 2 ** state.retry++);
     setPhase('connecting');
     setStatus('warn', `Reconnecting in ${Math.round(delay / 1000)}s…`);
@@ -433,6 +437,7 @@ function onConnectionState(s) {
   } else if (st === 'disconnected') {
     setStatus('warn', 'Connection unstable…');
   } else if (st === 'failed') {
+    if (isAway()) return goIdle();
     state.failures += 1;
     releaseLocalInput();
     setPhase('failed');
@@ -762,6 +767,11 @@ const noteActivity = () => { state.lastActivity = Date.now(); };
 for (const type of ['mousedown', 'keydown', 'wheel', 'touchstart']) {
   window.addEventListener(type, noteActivity, { capture: true, passive: true });
 }
+
+// If the connection drops after a couple of minutes with no input (usually the laptop dozing
+// off), show the pause screen too, instead of reconnecting to an empty chair.
+const AWAY_MS = 2 * 60 * 1000;
+const isAway = () => Date.now() - state.lastActivity >= AWAY_MS;
 
 function goIdle() {
   releaseLocalInput(); // before the session closes, so nothing stays held on the PC

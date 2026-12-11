@@ -112,7 +112,8 @@ releases the mouse and is also sent to the game.
   watching, the host pings the server every 5 minutes so it doesn't sleep mid-session.
 - After 10 minutes with no click, key press, scroll or tap in the viewer (just moving
   the mouse doesn't count), the stream pauses (you stay signed in) so a forgotten tab
-  doesn't keep using TURN relay data. Click anywhere to reconnect.
+  doesn't keep using TURN relay data. It also pauses if the connection drops after 2
+  minutes without input. Click anywhere to reconnect.
 
 ## Local testing
 
