@@ -113,9 +113,10 @@ releases the mouse and is also sent to the game.
 - The PC must stay **on, awake, and logged in**. The host app stops the PC from sleeping
   and keeps the display awake while someone is watching. Windows' lock screen and UAC
   prompts can't be controlled remotely, so turn off auto-lock if you need it.
-- Render's free plan sleeps the server when it's idle. The host reconnects on its own,
-  and opening the site wakes the server up (allow about a minute). While someone is
-  watching, the host pings the server every 5 minutes so it doesn't sleep mid-session.
+- Render's free plan sleeps the server after 15 minutes with no web request. While the
+  host is running it pings the server every 10 minutes, so the site stays awake and
+  opens straight away. If the PC (and so the host) is off, the server sleeps, and the
+  next visit shows Render's "waking up" page for about a minute.
 - After 10 minutes with no click, key press, scroll or tap in the viewer (just moving
   the mouse doesn't count), the stream pauses (you stay signed in) so a forgotten tab
   doesn't keep using TURN relay data. It also pauses if the connection drops after 2

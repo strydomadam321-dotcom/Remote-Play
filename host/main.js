@@ -55,12 +55,11 @@ function normalizeServerUrl(value) {
 }
 
 // Render's free plan puts the server to sleep after 15 minutes with no HTTP
-// request, and websocket traffic doesn't count. That drops the stream and sends
-// the host and viewer into a reconnect. While someone is watching, hit /healthz
-// every few minutes so the server stays awake. Not done while idle, so the free
-// instance can still sleep when nobody is using it.
-const KEEP_AWAKE_MS = 5 * 60 * 1000;
-let keepAwakeTimer = null;
+// request, and websocket traffic doesn't count. A sleeping server shows Render's
+// "waking up" page to anyone opening the site and drops any stream. So for as long
+// as the host is running, hit /healthz every 10 minutes. (That costs about the same
+// instance hours as before: each time it dozed off, the host's reconnect woke it.)
+const KEEP_AWAKE_MS = 10 * 60 * 1000;
 
 function healthUrl() {
   const url = new URL(config.serverUrl);
@@ -75,16 +74,6 @@ async function pingServer() {
     await fetch(healthUrl(), { signal: AbortSignal.timeout(10000) });
   } catch {
     // The websocket reconnect logic already handles a real outage.
-  }
-}
-
-function setKeepAwake(on) {
-  if (on && keepAwakeTimer === null) {
-    pingServer();
-    keepAwakeTimer = setInterval(pingServer, KEEP_AWAKE_MS);
-  } else if (!on && keepAwakeTimer !== null) {
-    clearInterval(keepAwakeTimer);
-    keepAwakeTimer = null;
   }
 }
 
@@ -111,6 +100,9 @@ app.whenReady().then(() => {
     app.quit();
     return;
   }
+
+  pingServer();
+  setInterval(pingServer, KEEP_AWAKE_MS);
 
   // Don't let the PC go to sleep while the host is running, or it drops offline.
   powerSaveBlocker.start('prevent-app-suspension');
@@ -215,7 +207,6 @@ ipcMain.on('release-all', (e) => {
 
 ipcMain.on('streaming', (e, on) => {
   if (!fromWin(e)) return;
-  setKeepAwake(!!on);
   // Keep the monitor awake while someone is watching so the capture doesn't go black.
   if (on && displaySleepBlocker === null) {
     displaySleepBlocker = powerSaveBlocker.start('prevent-display-sleep');
