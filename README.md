@@ -65,8 +65,14 @@ Edit `host/config.json`:
 }
 ```
 
-Start it with `npm start`, or double-click `start-host.bat`. To start it on login, press
-Win+R, type `shell:startup`, and put a shortcut to `start-host.bat` in that folder.
+Start it with `npm start`, or double-click `start-host.bat`. To start it every time you
+log in to Windows (hidden, in the tray), run this once in the `host` folder:
+
+```
+powershell -ExecutionPolicy Bypass -File install-startup.ps1
+```
+
+That puts a "Remote Play Host" shortcut in `shell:startup` (Win+R). Delete it to undo.
 
 The host window shows whether it's online, who's watching, the resolution and fps it's
 sending, and which encoder it's using. You can minimize the window, but closing it ends

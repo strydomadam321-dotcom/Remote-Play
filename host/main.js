@@ -119,6 +119,7 @@ app.whenReady().then(() => {
     width: 560,
     height: 460,
     title: 'Remote Play host',
+    show: !process.argv.includes('--hidden'), // the Windows startup shortcut starts it hidden, in the tray
     icon: path.join(__dirname, 'icon.ico'),
     autoHideMenuBar: true,
     backgroundColor: '#0b0d10',
